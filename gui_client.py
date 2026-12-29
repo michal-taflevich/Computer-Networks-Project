@@ -9,7 +9,8 @@ import ctypes
 import socket
 import threading
 import tkinter as tk
-from tkinter import messagebox, simpledialog
+import unicodedata
+from tkinter import font as tkfont, messagebox, simpledialog
 
 # צבעים
 BACKGROUND = "#EEF2F6"
@@ -20,6 +21,14 @@ TEXT = "#22344A"
 MUTED_TEXT = "#56687B"
 ACCENT = "#2F5378"
 
+# ל-Cambria אין אותיות עבריות, ובלעדיהן Windows הופך את סדר המילים
+FONT = "Cambria"
+HEBREW_FONT = "Times New Roman"
+
+# סימנים בלתי נראים שעוטפים שורה שנקראת מימין לשמאל
+RTL_START = "\u202b"
+RTL_END = "\u202c"
+
 # כך השרת מתחיל כל הודעה שהוא מעביר ממשתמש אחר
 INCOMING_PREFIX = "Message from "
 
@@ -29,6 +38,16 @@ def enable_sharp_text():
         ctypes.windll.shcore.SetProcessDpiAwareness(1)
     except (AttributeError, OSError):
         pass # לא Windows, או גרסה ישנה שלו
+
+def is_hebrew(char):
+    return unicodedata.bidirectional(char) == "R"
+
+def reads_right_to_left(text):
+    """The first letter decides the direction, so a Hebrew sentence may include English words."""
+    for char in text:
+        if char.isalpha():
+            return is_hebrew(char)
+    return False
 
 class ChatClientGUI:
     def __init__(self, host='127.0.0.1', port=5555):
@@ -68,14 +87,13 @@ class ChatClientGUI:
         """Convert a size to pixels according to the display scaling (100%, 125%...)."""
         return round(size * self.scale)
 
+    def font_for(self, text, size, *style):
+        """Return a font that has the letters of the text."""
+        family = HEBREW_FONT if any(map(is_hebrew, text)) else FONT
+        return (family, -self.px(size), *style) # מספר שלילי = גודל בפיקסלים
+
     def build_window(self, username):
         self.scale = max(1, self.root.winfo_fpixels("1i") / 96)
-
-        # גופנים (מספר שלילי = גודל בפיקסלים)
-        self.title_font = ("Cambria", -self.px(26))
-        self.text_font = ("Cambria", -self.px(16))
-        self.name_font = ("Cambria", -self.px(14))
-        self.note_font = ("Cambria", -self.px(14), "italic")
 
         self.margin = self.px(20)   # רווח מצדי החלון
         self.padding = self.px(12)  # רווח בין הטקסט לשולי הבועה
@@ -87,7 +105,7 @@ class ChatClientGUI:
         # כותרת עם שם המשתמש
         header = tk.Frame(self.root, bg=WHITE)
         header.pack(fill=tk.X)
-        tk.Label(header, text=username, font=self.title_font, bg=WHITE, fg=TEXT).pack(padx=self.margin, pady=self.px(8), anchor=tk.W)
+        tk.Label(header, text=username, font=self.font_for(username, 26), bg=WHITE, fg=TEXT).pack(padx=self.margin, pady=self.px(8), anchor=tk.W)
         tk.Frame(self.root, bg=BORDER, height=1).pack(fill=tk.X)
 
         # אזור הכתיבה: למי שולחים, ההודעה וכפתור שליחה
@@ -99,7 +117,7 @@ class ChatClientGUI:
         fields.columnconfigure(1, weight=1)
         self.to_entry = self.add_field(fields, "To", column=0, width=9)
         self.msg_entry = self.add_field(fields, "Message", column=1, width=20)
-        self.send_button = tk.Button(fields, text="Send", command=self.send_msg, font=self.text_font,
+        self.send_button = tk.Button(fields, text="Send", command=self.send_msg, font=self.font_for("Send", 16),
                                      bg=ACCENT, fg=WHITE, activebackground=TEXT, activeforeground=WHITE,
                                      disabledforeground=BORDER, relief=tk.FLAT, borderwidth=0, padx=self.px(18))
         self.send_button.grid(row=1, column=2, sticky=tk.NS)
@@ -124,12 +142,15 @@ class ChatClientGUI:
 
     def add_field(self, parent, label, column, width):
         """Add a labelled text field to the writing area and return it."""
-        tk.Label(parent, text=label, font=self.name_font, bg=WHITE, fg=MUTED_TEXT).grid(row=0, column=column, sticky=tk.W)
+        tk.Label(parent, text=label, font=self.font_for(label, 14), bg=WHITE, fg=MUTED_TEXT).grid(row=0, column=column, sticky=tk.W)
         box = tk.Frame(parent, bg=WHITE, highlightthickness=1, highlightbackground=BORDER, highlightcolor=ACCENT)
         box.grid(row=1, column=column, sticky=tk.EW, padx=(0, self.px(10)))
-        entry = tk.Entry(box, width=width, font=self.text_font, bg=WHITE, fg=TEXT, insertbackground=TEXT,
+        content = tk.StringVar(box)
+        entry = tk.Entry(box, textvariable=content, width=width, font=self.font_for("", 16), bg=WHITE, fg=TEXT, insertbackground=TEXT,
                          disabledbackground=WHITE, relief=tk.FLAT, highlightthickness=0)
         entry.pack(fill=tk.X, padx=self.px(8), pady=self.px(6))
+        # הגופן מתאים את עצמו לשפה שכותבים בה
+        content.trace_add("write", lambda *args: entry.configure(font=self.font_for(content.get(), 16)))
         # המסגרת מתכהה כשכותבים בשדה
         entry.bind("<FocusIn>", lambda event: box.configure(highlightbackground=ACCENT))
         entry.bind("<FocusOut>", lambda event: box.configure(highlightbackground=BORDER))
@@ -211,20 +232,27 @@ class ChatClientGUI:
         width = canvas.winfo_width()
 
         if kind == "note":
-            note = canvas.create_text(width / 2, self.next_y, text=text, font=self.note_font, fill=MUTED_TEXT,
+            note = canvas.create_text(width / 2, self.next_y, text=text, font=self.font_for(text, 14, "italic"), fill=MUTED_TEXT,
                                       anchor=tk.N, justify=tk.CENTER, width=width - 2 * self.margin)
             self.next_y = canvas.bbox(note)[3] + self.px(14)
             return
 
         # הודעות שנשלחו מוצמדות לימין, והודעות שהתקבלו לשמאל
         sent = kind == "sent"
+        title = f"To {name}" if sent else name
         label = canvas.create_text(width - self.margin if sent else self.margin, self.next_y,
-                                   text=f"To {name}" if sent else name, font=self.name_font, fill=MUTED_TEXT,
+                                   text=title, font=self.font_for(title, 14), fill=MUTED_TEXT,
                                    anchor=tk.NE if sent else tk.NW)
         top = canvas.bbox(label)[3] + self.px(3)
 
-        body = canvas.create_text(self.margin + self.padding, top + self.px(8), text=text, font=self.text_font, fill=TEXT,
-                                  anchor=tk.NW, width=int(width * 0.65))
+        text_font = self.font_for(text, 16)
+        text_width = int(width * 0.65)
+        justify = tk.LEFT
+        if reads_right_to_left(text):
+            text = self.wrap_right_to_left(text, text_font, text_width)
+            justify = tk.RIGHT
+        body = canvas.create_text(self.margin + self.padding, top + self.px(8), text=text, font=text_font, fill=TEXT,
+                                  anchor=tk.NW, justify=justify, width=text_width)
         left, _, right, bottom = canvas.bbox(body)
         if sent:
             shift = width - self.margin - self.padding - right
@@ -235,6 +263,18 @@ class ChatClientGUI:
                                   fill=SENT_BUBBLE if sent else WHITE)
         canvas.tag_lower(bubble, body)
         self.next_y = bottom + self.px(20)
+
+    def wrap_right_to_left(self, text, text_font, width):
+        """Split the text into lines and mark each one, because each line is drawn separately."""
+        measure = tkfont.Font(root=self.root, font=text_font).measure
+        lines = [""]
+        for word in text.split():
+            longer = f"{lines[-1]} {word}".strip()
+            if not lines[-1] or measure(RTL_START + longer + RTL_END) <= width:
+                lines[-1] = longer
+            else:
+                lines.append(word)
+        return "\n".join(RTL_START + line + RTL_END for line in lines)
 
     def draw_bubble(self, x1, y1, x2, y2, fill):
         """Draw a rectangle with rounded corners."""
