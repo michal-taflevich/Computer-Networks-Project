@@ -64,6 +64,8 @@ class ChatClientGUI:
         self.client_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         try:
             self.client_socket.connect((host, port))
+            # כל שורה שמגיעה מהשרת היא הודעה אחת שלמה
+            self.reader = self.client_socket.makefile('r', encoding='utf-8', newline='\n')
             # השרת מצפה שההודעה הראשונה תהיה שם המשתמש
             while not self.register(username):
                 username = self.ask_username(f"The username {username} is already taken.\nEnter another username:")
@@ -161,10 +163,14 @@ class ChatClientGUI:
         entry.bind("<FocusOut>", lambda event: box.configure(highlightbackground=BORDER))
         return entry
 
+    def send_line(self, text):
+        """Send one message. The newline marks where it ends."""
+        self.client_socket.sendall((text + "\n").encode('utf-8'))
+
     def register(self, username):
         """Send the name to the server. Returns False if the name is already taken."""
-        self.client_socket.send(username.encode('utf-8'))
-        reply = self.client_socket.recv(1024).decode('utf-8')
+        self.send_line(username)
+        reply = self.reader.readline()
         if not reply:
             raise ConnectionError("The server closed the connection")
         return reply.startswith("Welcome")
@@ -183,7 +189,8 @@ class ChatClientGUI:
 
     def send_msg(self):
         target = self.to_entry.get().strip()
-        message = self.msg_entry.get().strip()
+        # טקסט שהודבק יכול להכיל ירידות שורה, והן מסמנות סוף הודעה
+        message = " ".join(self.msg_entry.get().split())
         if not message:
             return
         if not target or ":" in target:
@@ -192,7 +199,7 @@ class ChatClientGUI:
             return
         try:
             # הפורמט שהשרת מצפה לו
-            self.client_socket.send(f"{target}:{message}".encode('utf-8'))
+            self.send_line(f"{target}:{message}")
         except OSError as e:
             messagebox.showerror("Error", f"Failed to send: {e}")
             return
@@ -202,7 +209,7 @@ class ChatClientGUI:
     def receive_msg(self):
         while True:
             try:
-                message = self.client_socket.recv(1024).decode('utf-8')
+                message = self.reader.readline()
             except OSError:
                 message = ""
             # הודעה ריקה אומרת שהחיבור נסגר
@@ -210,7 +217,7 @@ class ChatClientGUI:
                 self.root.after(0, self.connection_lost)
                 break
             # את הממשק הגרפי מעדכנים רק מה-Thread הראשי, בעזרת after
-            self.root.after(0, self.show_message, message)
+            self.root.after(0, self.show_message, message.rstrip("\n"))
 
     def show_message(self, message):
         """Show text that arrived from the server: a user's message or a server notice."""
