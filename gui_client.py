@@ -5,6 +5,7 @@ Created on Sat Jan  3 16:46:56 2026
 @author: shaia
 """
 
+import ctypes
 import socket
 import threading
 import tkinter as tk
@@ -19,21 +20,20 @@ TEXT = "#22344A"
 MUTED_TEXT = "#56687B"
 ACCENT = "#2F5378"
 
-# גופנים (מספר שלילי = גודל בפיקסלים)
-TITLE_FONT = ("Cambria", -26)
-TEXT_FONT = ("Cambria", -16)
-NAME_FONT = ("Cambria", -14)
-NOTE_FONT = ("Cambria", -14, "italic")
-
-MARGIN = 20   # רווח מצדי החלון
-PADDING = 12  # רווח בין הטקסט לשולי הבועה
-
 # כך השרת מתחיל כל הודעה שהוא מעביר ממשתמש אחר
 INCOMING_PREFIX = "Message from "
+
+def enable_sharp_text():
+    """Ask Windows not to stretch the window like an image, which blurs the text."""
+    try:
+        ctypes.windll.shcore.SetProcessDpiAwareness(1)
+    except (AttributeError, OSError):
+        pass # לא Windows, או גרסה ישנה שלו
 
 class ChatClientGUI:
     def __init__(self, host='127.0.0.1', port=5555):
         # הקמת החלון הגרפי (מוסתר עד שמתחברים)
+        enable_sharp_text()
         self.root = tk.Tk()
         self.root.withdraw()
 
@@ -64,15 +64,30 @@ class ChatClientGUI:
 
         self.root.mainloop()
 
+    def px(self, size):
+        """Convert a size to pixels according to the display scaling (100%, 125%...)."""
+        return round(size * self.scale)
+
     def build_window(self, username):
-        self.root.geometry("460x620")
-        self.root.minsize(380, 420)
+        self.scale = max(1, self.root.winfo_fpixels("1i") / 96)
+
+        # גופנים (מספר שלילי = גודל בפיקסלים)
+        self.title_font = ("Cambria", -self.px(26))
+        self.text_font = ("Cambria", -self.px(16))
+        self.name_font = ("Cambria", -self.px(14))
+        self.note_font = ("Cambria", -self.px(14), "italic")
+
+        self.margin = self.px(20)   # רווח מצדי החלון
+        self.padding = self.px(12)  # רווח בין הטקסט לשולי הבועה
+
+        self.root.geometry(f"{self.px(460)}x{self.px(620)}")
+        self.root.minsize(self.px(380), self.px(420))
         self.root.configure(bg=BACKGROUND)
 
         # כותרת עם שם המשתמש
         header = tk.Frame(self.root, bg=WHITE)
         header.pack(fill=tk.X)
-        tk.Label(header, text=username, font=TITLE_FONT, bg=WHITE, fg=TEXT).pack(padx=MARGIN, pady=8, anchor=tk.W)
+        tk.Label(header, text=username, font=self.title_font, bg=WHITE, fg=TEXT).pack(padx=self.margin, pady=self.px(8), anchor=tk.W)
         tk.Frame(self.root, bg=BORDER, height=1).pack(fill=tk.X)
 
         # אזור הכתיבה: למי שולחים, ההודעה וכפתור שליחה
@@ -80,13 +95,13 @@ class ChatClientGUI:
         composer.pack(side=tk.BOTTOM, fill=tk.X)
         tk.Frame(self.root, bg=BORDER, height=1).pack(side=tk.BOTTOM, fill=tk.X)
         fields = tk.Frame(composer, bg=WHITE)
-        fields.pack(fill=tk.X, padx=MARGIN, pady=(10, 16))
+        fields.pack(fill=tk.X, padx=self.margin, pady=(self.px(10), self.px(16)))
         fields.columnconfigure(1, weight=1)
         self.to_entry = self.add_field(fields, "To", column=0, width=9)
         self.msg_entry = self.add_field(fields, "Message", column=1, width=20)
-        self.send_button = tk.Button(fields, text="Send", command=self.send_msg, font=TEXT_FONT,
+        self.send_button = tk.Button(fields, text="Send", command=self.send_msg, font=self.text_font,
                                      bg=ACCENT, fg=WHITE, activebackground=TEXT, activeforeground=WHITE,
-                                     disabledforeground=BORDER, relief=tk.FLAT, borderwidth=0, padx=18)
+                                     disabledforeground=BORDER, relief=tk.FLAT, borderwidth=0, padx=self.px(18))
         self.send_button.grid(row=1, column=2, sticky=tk.NS)
         self.to_entry.bind("<Return>", lambda event: self.msg_entry.focus_set())
         self.msg_entry.bind("<Return>", lambda event: self.send_msg()) # שליחה ב-Enter
@@ -94,7 +109,7 @@ class ChatClientGUI:
 
         # אזור התצוגה של ההודעות
         self.messages = []
-        self.next_y = MARGIN
+        self.next_y = self.margin
         scrollbar = tk.Scrollbar(self.root)
         scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
         self.chat_area = tk.Canvas(self.root, bg=BACKGROUND, highlightthickness=0, yscrollcommand=scrollbar.set)
@@ -109,12 +124,12 @@ class ChatClientGUI:
 
     def add_field(self, parent, label, column, width):
         """Add a labelled text field to the writing area and return it."""
-        tk.Label(parent, text=label, font=NAME_FONT, bg=WHITE, fg=MUTED_TEXT).grid(row=0, column=column, sticky=tk.W)
+        tk.Label(parent, text=label, font=self.name_font, bg=WHITE, fg=MUTED_TEXT).grid(row=0, column=column, sticky=tk.W)
         box = tk.Frame(parent, bg=WHITE, highlightthickness=1, highlightbackground=BORDER, highlightcolor=ACCENT)
-        box.grid(row=1, column=column, sticky=tk.EW, padx=(0, 10))
-        entry = tk.Entry(box, width=width, font=TEXT_FONT, bg=WHITE, fg=TEXT, insertbackground=TEXT,
+        box.grid(row=1, column=column, sticky=tk.EW, padx=(0, self.px(10)))
+        entry = tk.Entry(box, width=width, font=self.text_font, bg=WHITE, fg=TEXT, insertbackground=TEXT,
                          disabledbackground=WHITE, relief=tk.FLAT, highlightthickness=0)
-        entry.pack(fill=tk.X, padx=8, pady=6)
+        entry.pack(fill=tk.X, padx=self.px(8), pady=self.px(6))
         # המסגרת מתכהה כשכותבים בשדה
         entry.bind("<FocusIn>", lambda event: box.configure(highlightbackground=ACCENT))
         entry.bind("<FocusOut>", lambda event: box.configure(highlightbackground=BORDER))
@@ -181,7 +196,7 @@ class ChatClientGUI:
     def redraw_messages(self):
         """Draw everything again, so the bubbles fit the window after it is resized."""
         self.chat_area.delete(tk.ALL)
-        self.next_y = MARGIN
+        self.next_y = self.margin
         for message in self.messages:
             self.draw_message(*message)
         self.scroll_to_end()
@@ -196,34 +211,34 @@ class ChatClientGUI:
         width = canvas.winfo_width()
 
         if kind == "note":
-            note = canvas.create_text(width / 2, self.next_y, text=text, font=NOTE_FONT, fill=MUTED_TEXT,
-                                      anchor=tk.N, justify=tk.CENTER, width=width - 2 * MARGIN)
-            self.next_y = canvas.bbox(note)[3] + 14
+            note = canvas.create_text(width / 2, self.next_y, text=text, font=self.note_font, fill=MUTED_TEXT,
+                                      anchor=tk.N, justify=tk.CENTER, width=width - 2 * self.margin)
+            self.next_y = canvas.bbox(note)[3] + self.px(14)
             return
 
         # הודעות שנשלחו מוצמדות לימין, והודעות שהתקבלו לשמאל
         sent = kind == "sent"
-        label = canvas.create_text(width - MARGIN if sent else MARGIN, self.next_y,
-                                   text=f"To {name}" if sent else name, font=NAME_FONT, fill=MUTED_TEXT,
+        label = canvas.create_text(width - self.margin if sent else self.margin, self.next_y,
+                                   text=f"To {name}" if sent else name, font=self.name_font, fill=MUTED_TEXT,
                                    anchor=tk.NE if sent else tk.NW)
-        top = canvas.bbox(label)[3] + 3
+        top = canvas.bbox(label)[3] + self.px(3)
 
-        body = canvas.create_text(MARGIN + PADDING, top + 8, text=text, font=TEXT_FONT, fill=TEXT,
+        body = canvas.create_text(self.margin + self.padding, top + self.px(8), text=text, font=self.text_font, fill=TEXT,
                                   anchor=tk.NW, width=int(width * 0.65))
         left, _, right, bottom = canvas.bbox(body)
         if sent:
-            shift = width - MARGIN - PADDING - right
+            shift = width - self.margin - self.padding - right
             canvas.move(body, shift, 0)
             left, right = left + shift, right + shift
 
-        bubble = self.draw_bubble(left - PADDING, top, right + PADDING, bottom + 8,
+        bubble = self.draw_bubble(left - self.padding, top, right + self.padding, bottom + self.px(8),
                                   fill=SENT_BUBBLE if sent else WHITE)
         canvas.tag_lower(bubble, body)
-        self.next_y = bottom + 8 + 12
+        self.next_y = bottom + self.px(20)
 
     def draw_bubble(self, x1, y1, x2, y2, fill):
         """Draw a rectangle with rounded corners."""
-        r = 12
+        r = self.px(12)
         # נקודה כפולה שומרת על צלע ישרה, ונקודה בודדת בפינה מתעגלת
         points = [x1 + r, y1, x1 + r, y1, x2 - r, y1, x2 - r, y1, x2, y1,
                   x2, y1 + r, x2, y1 + r, x2, y2 - r, x2, y2 - r, x2, y2,
