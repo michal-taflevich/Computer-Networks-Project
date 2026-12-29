@@ -8,17 +8,22 @@ Created on Thu Dec 18 14:43:48 2025
 import socket
 import threading
 
-def receive_messages(client_socket):
+def send_message(client_socket, message):
+    """Send one message. The newline marks where it ends."""
+    client_socket.sendall((message + "\n").encode('utf-8'))
+
+def receive_messages(reader):
     """Function to run in the background and wait for incoming messages"""
     while True:
         try:
-            message = client_socket.recv(1024).decode('utf-8')
+            message = reader.readline()
         except OSError:
             message = ""
         # An empty message means that the connection was closed
         if not message:
             print("\n[SYSTEM] Connection to server lost.")
             break
+        message = message.rstrip("\n")
         print(f"\n{message}")
         print("Send message (target:message): ", end="")
 
@@ -31,14 +36,17 @@ def start_client():
         print("Could not connect to server. Make sure the server is running.")
         return
 
+    # Reads whole messages: one line from the server is one message
+    reader = client.makefile('r', encoding='utf-8', newline='\n')
+
     # Ask for a name until the server accepts it
     while True:
         username = input("Enter your username: ").strip()
         if not username:
             continue
         try:
-            client.send(username.encode('utf-8'))
-            reply = client.recv(1024).decode('utf-8')
+            send_message(client, username)
+            reply = reader.readline().rstrip("\n")
         except OSError:
             reply = ""
         if not reply:
@@ -49,7 +57,7 @@ def start_client():
             break
 
     # Start thread for receiving messages
-    thread = threading.Thread(target=receive_messages, args=(client,))
+    thread = threading.Thread(target=receive_messages, args=(reader,))
     thread.daemon = True 
     thread.start()
 
@@ -61,7 +69,7 @@ def start_client():
             break
         if msg:
             try:
-                client.send(msg.encode('utf-8'))
+                send_message(client, msg)
             except OSError:
                 print("[SYSTEM] Message not sent: no connection to the server.")
                 break

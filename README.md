@@ -12,6 +12,7 @@ A TCP chat system in Python, built with sockets only (no networking frameworks).
 
 - **Server** (`server.py`) — handles each client in its own thread, so several users can chat at the same time
 - **Private messages** — send `username:message` to reach a specific user
+- **Whole messages** — every message ends with a newline, so messages of any length arrive complete
 - **GUI client** (`gui_client.py`) — graphical chat window built with Tkinter
 - **Text client** (`client.py`) — basic command-line version
 - **Traffic analysis** — captured the chat in Wireshark (`Chat_Project_Capture.pcap`) and analyzed it up to the network layer, including the TCP three-way handshake
@@ -20,9 +21,6 @@ A TCP chat system in Python, built with sockets only (no networking frameworks).
 1. Start the server: `python server.py` (listens on port 5555)
 2. Open one or more clients: `python gui_client.py`
 3. Enter a username and start chatting
-
-## Possible Improvements
-- Add message framing so long messages aren't split across `recv()` calls
 
 ## Tech
 Python · Sockets · Multi-threading · Tkinter · Wireshark · Jupyter
