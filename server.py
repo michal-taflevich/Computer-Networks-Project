@@ -8,13 +8,13 @@ Created on Thu Dec 18 14:37:31 2025
 import socket
 import threading
 
-# Dictionary to store connected clients: {username: socket} [cite: 54]
+# Dictionary to store connected clients: {username: socket}
 clients = {}
 
 def handle_client(client_socket, addr):
     username = None
     try:
-        # Step 1: Receive the username from the client [cite: 53]
+        # Step 1: Receive the username from the client
         username = client_socket.recv(1024).decode('utf-8')
         if not username:
             return
@@ -24,7 +24,7 @@ def handle_client(client_socket, addr):
         print(f"[ACTIVE CLIENTS] {len(clients)}")
 
         while True:
-            # Receive message in format: "target_user:message" [cite: 53]
+            # Receive message in format: "target_user:message"
             data = client_socket.recv(1024).decode('utf-8')
             if not data:
                 break
@@ -33,7 +33,7 @@ def handle_client(client_socket, addr):
                 target_user, message = data.split(":", 1)
                 target_user = target_user.strip()
                 
-                # Check if the target client exists [cite: 53]
+                # Check if the target client exists
                 if target_user in clients:
                     clients[target_user].send(f"Message from {username}: {message}".encode('utf-8'))
                 else:
@@ -42,7 +42,7 @@ def handle_client(client_socket, addr):
                 client_socket.send("Invalid format. Use 'username:message'".encode('utf-8'))
 
     except Exception as e:
-        print(f"[ERROR] Problem with {username}: {e}") # Error handling for unexpected disconnects [cite: 65, 66]
+        print(f"[ERROR] Problem with {username}: {e}") # Error handling for unexpected disconnects
     finally:
         # Remove client on disconnect
         if username in clients:
@@ -51,15 +51,15 @@ def handle_client(client_socket, addr):
         client_socket.close()
 
 def start_server():
-    # Create TCP Socket [cite: 47, 59]
+    # Create TCP Socket
     server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     server.bind(('127.0.0.1', 5555))
-    server.listen(5) # Allow a queue for 5+ clients [cite: 49]
+    server.listen(5) # Allow a queue for 5+ clients
     print("[STARTING] Server is listening on 127.0.0.1:5555")
 
     while True:
         conn, addr = server.accept()
-        # Create a new Thread for each client [cite: 61, 62]
+        # Create a new Thread for each client
         thread = threading.Thread(target=handle_client, args=(conn, addr))
         thread.start()
 

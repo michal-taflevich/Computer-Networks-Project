@@ -23,7 +23,7 @@ def receive_messages(client_socket):
         print("Send message (target:message): ", end="")
 
 def start_client():
-    # Create TCP Socket [cite: 47, 59]
+    # Create TCP Socket
     client = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     try:
         client.connect(('127.0.0.1', 5555))
@@ -34,7 +34,7 @@ def start_client():
     username = input("Enter your username: ")
     client.send(username.encode('utf-8'))
 
-    # Start thread for receiving messages [cite: 61, 62]
+    # Start thread for receiving messages
     thread = threading.Thread(target=receive_messages, args=(client,))
     thread.daemon = True 
     thread.start()
