@@ -4,6 +4,10 @@ A private chat for several users, written in Python directly on TCP sockets, tog
 
 Final project in the Computer Networks course, B.Sc. Computer Science, HIT (Holon Institute of Technology).
 
+[![A message travels from User1, through the server, to User2](demo/demo.gif)](demo/demo.mp4)
+
+*Follow one message through the chat. Click the animation for the full-quality video.*
+
 ## Run the chat
 
 You need Python 3. There is nothing else to install: the chat uses only the standard library. On Linux, Tkinter may be a separate package (`python3-tk`).
