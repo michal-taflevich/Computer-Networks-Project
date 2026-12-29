@@ -51,4 +51,4 @@ The notebook, `raw_tcp_ip_notebook_fallback_annotated-v1.ipynb`, reads HTTP-styl
 
 ## Team
 
-Group 03: Michal Taflevich and Shai Ankonina.
+Built together by Michal Taflevich and Shai Ankonina.
