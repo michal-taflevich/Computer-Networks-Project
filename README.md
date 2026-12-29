@@ -1,33 +1,54 @@
-# Multi-Client Chat & TCP/IP Traffic Analysis
+# TCP Chat and Traffic Analysis
 
-Final project in the Computer Networks course — B.Sc. Computer Science, HIT (Holon Institute of Technology).
+A private chat for several users, written in Python directly on TCP sockets, together with Wireshark captures that show what the traffic looks like on the network.
 
-## Part 1 — Packet Encapsulation & Capture
-- Built a CSV of HTTP application-layer messages (`group03_http_input.csv`)
-- Encapsulated each message into TCP/IP packets in a Jupyter notebook
-- Captured and analyzed the traffic in Wireshark (`group03_capture.pcap`)
+Final project in the Computer Networks course, B.Sc. Computer Science, HIT (Holon Institute of Technology).
 
-## Part 2 — Multi-Client Chat Application
-A TCP chat system in Python, built with sockets only (no networking frameworks).
+## Run the chat
 
-- **Server** (`server.py`) — handles each client in its own thread, so several users can chat at the same time
-- **Private messages** — send `username:message` to reach a specific user
-- **Whole messages** — every message ends with a newline, so messages of any length arrive complete
-- **GUI client** (`gui_client.py`) — graphical chat window built with Tkinter
-- **Text client** (`client.py`) — basic command-line version
-- **Traffic analysis** — captured the chat in Wireshark (`Chat_Project_Capture.pcap`) and analyzed it up to the network layer, including the TCP three-way handshake
+You need Python 3. There is nothing else to install: the chat uses only the standard library. On Linux, Tkinter may be a separate package (`python3-tk`).
 
-## How to Run
-1. Start the server: `python server.py` (listens on port 5555)
-2. Open one or more clients: `python gui_client.py`
-3. Enter a username and start chatting
+1. Start the server and leave it running:
 
-## Tech
-Python · Sockets · Multi-threading · Tkinter · Wireshark · Jupyter
+   ```
+   python server.py
+   ```
+
+2. Open a chat window for each user, each from its own terminal:
+
+   ```
+   python gui_client.py
+   ```
+
+3. Choose a username, write the recipient's name in **To**, and send a message.
+
+The server listens on `127.0.0.1:5555`, so all the users run on the same computer. `python client.py` opens a text version, where a message is written as `username:message`.
+
+## How it works
+
+```
+ chat window ──┐                       ┌── thread for user 1
+ chat window ──┼── TCP ──  server.py ──┼── thread for user 2
+ text client ──┘                       └── thread for user 3
+```
+
+- **Many users at once.** The server runs a thread for each client. A lock protects the list of connected users, which all the threads share.
+- **Private messages.** A client sends `username:message`, and the server passes the message only to that user. If the user isn't connected, the sender is told.
+- **Whole messages.** TCP delivers a stream of bytes with no boundaries between messages. Every message ends with a newline, so long messages arrive complete and quick ones don't run together.
+- **Unique names.** The server refuses a name that is already connected, and the client asks for another one.
+- **A window that stays responsive.** The chat window receives messages in a background thread and updates the screen only from the main one. Hebrew messages are shown right to left.
+
+## Traffic analysis
+
+The captures open in [Wireshark](https://www.wireshark.org/). They also contain other traffic from the same computer, so start with the filter.
+
+| Capture | What it shows | Filter |
+|---|---|---|
+| `Chat_Project_Capture.pcap` | Five users connecting to the chat, each with a TCP three-way handshake, and their messages | `tcp.port == 5555` |
+| `group03_capture.pcap` | Packets built by hand in the notebook, carrying the messages from the CSV file | `tcp.port == 12345` |
+
+The notebook, `raw_tcp_ip_notebook_fallback_annotated-v1.ipynb`, reads HTTP-style messages from `group03_http_input.csv`, wraps each one in TCP and IP headers and sends it over the loopback interface. It was provided as a course template. To run it you need Jupyter, `pandas` and administrator rights, and on Windows also `scapy` and Npcap.
 
 ## Team
-Group project (Group 03), Computer Networks course, HIT.
-- Michal Taflevich
-- Shai Ankonina
 
-Original repository: [shaiankonina175/Computer-Networks-Project](https://github.com/shaiankonina175/Computer-Networks-Project)
+Built together by Michal Taflevich and Shai Ankonina.
