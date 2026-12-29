@@ -13,12 +13,14 @@ def receive_messages(client_socket):
     while True:
         try:
             message = client_socket.recv(1024).decode('utf-8')
-            if message:
-                print(f"\n{message}")
-                print("Send message (target:message): ", end="")
-        except:
-            print("\n[SYSTEM] Connection to server lost.") [cite: 66]
+        except OSError:
+            message = ""
+        # An empty message means that the connection was closed
+        if not message:
+            print("\n[SYSTEM] Connection to server lost.")
             break
+        print(f"\n{message}")
+        print("Send message (target:message): ", end="")
 
 def start_client():
     # Create TCP Socket [cite: 47, 59]
@@ -44,7 +46,11 @@ def start_client():
         if msg.lower() == 'quit':
             break
         if msg:
-            client.send(msg.encode('utf-8'))
+            try:
+                client.send(msg.encode('utf-8'))
+            except OSError:
+                print("[SYSTEM] Message not sent: no connection to the server.")
+                break
 
     client.close()
 
