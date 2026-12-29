@@ -10,18 +10,54 @@ import threading
 
 # Dictionary to store connected clients: {username: socket}
 clients = {}
+# Each client has its own thread, so the dictionary is only used while holding this lock
+clients_lock = threading.Lock()
+
+def add_client(username, client_socket):
+    """Welcome the client and add it under this name. Returns False if the name is already taken."""
+    with clients_lock:
+        if username in clients:
+            return False
+        # Sent before the name is added, so it always arrives before other users' messages
+        client_socket.send(f"Welcome, {username}!".encode('utf-8'))
+        clients[username] = client_socket
+        print(f"[ACTIVE CLIENTS] {len(clients)}")
+        return True
+
+def remove_client(username):
+    with clients_lock:
+        del clients[username]
+
+def send_to_client(username, text):
+    """Send text to a connected client. Returns False if the client is not connected."""
+    with clients_lock:
+        target_socket = clients.get(username)
+    if target_socket is None:
+        return False
+    try:
+        target_socket.send(text.encode('utf-8'))
+        return True
+    except OSError: # The client disconnected just now
+        return False
+
+def receive_username(client_socket):
+    """Receive names until one is free. Returns None if the client disconnects."""
+    while True:
+        username = client_socket.recv(1024).decode('utf-8').strip()
+        if not username:
+            return None
+        if add_client(username, client_socket):
+            return username
+        client_socket.send(f"ERROR: The username {username} is already taken.".encode('utf-8'))
 
 def handle_client(client_socket, addr):
     username = None
     try:
         # Step 1: Receive the username from the client
-        username = client_socket.recv(1024).decode('utf-8')
-        if not username:
+        username = receive_username(client_socket)
+        if username is None:
             return
-        
-        clients[username] = client_socket
         print(f"[CONNECTION] {username} connected from {addr}")
-        print(f"[ACTIVE CLIENTS] {len(clients)}")
 
         while True:
             # Receive message in format: "target_user:message"
@@ -34,9 +70,7 @@ def handle_client(client_socket, addr):
                 target_user = target_user.strip()
                 
                 # Check if the target client exists
-                if target_user in clients:
-                    clients[target_user].send(f"Message from {username}: {message}".encode('utf-8'))
-                else:
+                if not send_to_client(target_user, f"Message from {username}: {message}"):
                     client_socket.send(f"ERROR: User {target_user} is not connected.".encode('utf-8'))
             else:
                 client_socket.send("Invalid format. Use 'username:message'".encode('utf-8'))
@@ -45,8 +79,8 @@ def handle_client(client_socket, addr):
         print(f"[ERROR] Problem with {username}: {e}") # Error handling for unexpected disconnects
     finally:
         # Remove client on disconnect
-        if username in clients:
-            del clients[username]
+        if username is not None:
+            remove_client(username)
             print(f"[DISCONNECT] {username} disconnected.")
         client_socket.close()
 

@@ -65,7 +65,12 @@ class ChatClientGUI:
         try:
             self.client_socket.connect((host, port))
             # השרת מצפה שההודעה הראשונה תהיה שם המשתמש
-            self.client_socket.send(username.encode('utf-8'))
+            while not self.register(username):
+                username = self.ask_username(f"The username {username} is already taken.\nEnter another username:")
+                if not username:
+                    self.client_socket.close()
+                    self.root.destroy()
+                    return
         except OSError:
             messagebox.showerror("Error", "Could not connect to server. Make sure the server is running.")
             self.root.destroy()
@@ -156,9 +161,16 @@ class ChatClientGUI:
         entry.bind("<FocusOut>", lambda event: box.configure(highlightbackground=BORDER))
         return entry
 
-    def ask_username(self):
+    def register(self, username):
+        """Send the name to the server. Returns False if the name is already taken."""
+        self.client_socket.send(username.encode('utf-8'))
+        reply = self.client_socket.recv(1024).decode('utf-8')
+        if not reply:
+            raise ConnectionError("The server closed the connection")
+        return reply.startswith("Welcome")
+
+    def ask_username(self, prompt="Enter your username:"):
         """Ask for a name until it is valid. Returns None if the user cancels."""
-        prompt = "Enter your username:"
         while True:
             username = simpledialog.askstring("Chat Project - Group 03", prompt, parent=self.root)
             if username is None:
