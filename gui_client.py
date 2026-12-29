@@ -23,7 +23,7 @@ ACCENT = "#2F5378"
 
 # ל-Cambria אין אותיות עבריות, ובלעדיהן Windows הופך את סדר המילים
 FONT = "Cambria"
-HEBREW_FONT = "Times New Roman"
+HEBREW_FONT = "Segoe UI"
 
 # סימנים בלתי נראים שעוטפים שורה שנקראת מימין לשמאל
 RTL_START = "\u202b"
