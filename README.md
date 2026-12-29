@@ -22,9 +22,7 @@ A TCP chat system in Python, built with sockets only (no networking frameworks).
 3. Enter a username and start chatting
 
 ## Possible Improvements
-- Protect the shared clients dictionary with a lock to avoid race conditions
 - Add message framing so long messages aren't split across `recv()` calls
-- Reject duplicate usernames
 
 ## Tech
 Python · Sockets · Multi-threading · Tkinter · Wireshark · Jupyter

@@ -31,8 +31,22 @@ def start_client():
         print("Could not connect to server. Make sure the server is running.")
         return
 
-    username = input("Enter your username: ")
-    client.send(username.encode('utf-8'))
+    # Ask for a name until the server accepts it
+    while True:
+        username = input("Enter your username: ").strip()
+        if not username:
+            continue
+        try:
+            client.send(username.encode('utf-8'))
+            reply = client.recv(1024).decode('utf-8')
+        except OSError:
+            reply = ""
+        if not reply:
+            print("[SYSTEM] Connection to server lost.")
+            return
+        print(reply)
+        if reply.startswith("Welcome"):
+            break
 
     # Start thread for receiving messages
     thread = threading.Thread(target=receive_messages, args=(client,))
